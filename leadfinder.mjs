@@ -67,7 +67,7 @@ function buildQuery(lat, lon) {
     parts.push(`node["name"]["shop"]${noWeb}${around};`);
     parts.push(`way["name"]["shop"]${noWeb}${around};`);
   }
-  if (wantFood)   parts.push(`node["name"]["amenity"~"${AMENITY_TYPES}"]${noWeb}${around};`);
+  if (wantFood) { parts.push(`node["name"]["amenity"~"${AMENITY_TYPES}"]${noWeb}${around};`); parts.push(`way["name"]["amenity"~"${AMENITY_TYPES}"]${noWeb}${around};`); }
   if (wantOffice) parts.push(`node["name"]["office"]${noWeb}${around};`);
 
   return `[out:json][timeout:20];\n(\n${parts.join('\n')}\n);\nout center 2500;`;
@@ -126,6 +126,11 @@ async function fetchMirror(url, body) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     return data.elements || [];
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error(`Mirror ${url} timed out after 25s`);
+    }
+    throw new Error(`Mirror ${url} failed: ${err.message}`);
   } finally {
     clearTimeout(t);
   }
@@ -193,6 +198,11 @@ function pad(str, len) {
 
   console.log(`\n${leads.length} leads in ${LOCATION} (${RADIUS}m). Score = phone+social+hours+address.`);
 })().catch(err => {
-  console.error('LeadFinder error:', err.message);
+  console.error('\nLeadFinder error:', err.message);
+  if (err instanceof AggregateError) {
+    for (const e of err.errors) {
+      console.error(' -', e.message);
+    }
+  }
   process.exit(1);
 });
